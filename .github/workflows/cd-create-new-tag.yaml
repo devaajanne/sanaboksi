@@ -6,6 +6,8 @@ on:
     types: [closed]
     branches: [main]
 
+permissions: {}
+
 jobs:
   get-latest-tag:
     name: Get latest tag
@@ -45,6 +47,7 @@ jobs:
   get-pr-update-label:
     name: Get PR update label
     runs-on: ubuntu-latest
+    permissions: {}
     # Runs only if PR was merged to main
     if: ${{ github.event.pull_request.merged == true }}
     outputs:
