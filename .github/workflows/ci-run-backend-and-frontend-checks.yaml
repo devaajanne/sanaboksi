@@ -6,6 +6,9 @@ on:
     workflows: ["CI / Build backend and frontend"]
     types: [completed]
 
+permissions:
+  contents: read
+
 jobs:
   run-backend-formatting-check:
     name: BE formatting check
@@ -112,6 +115,9 @@ jobs:
   run-end-to-end-tests:
     name: End-to-end tests
     runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
     needs: run-backend-integration-tests
 
     steps:

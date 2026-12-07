@@ -5,6 +5,9 @@ on:
   pull_request:
     types: [opened, synchronize, reopened]
 
+permissions:
+  contents: read
+
 jobs:
     build-backend:
         name: Build backend
@@ -12,7 +15,7 @@ jobs:
 
         steps:
             - name: Checkout code
-              uses: actions/checkout@v4
+              uses: actions/checkout@v7
 
             - name: Set up backend workflow environment
               uses: ./.github/actions/setup-backend-workflow-environment
@@ -28,7 +31,7 @@ jobs:
 
         steps:
             - name: Checkout code
-              uses: actions/checkout@v4
+              uses: actions/checkout@v7
 
             - name: Build backend image
               run: docker build --progress=plain -t sanaboksi-backend -f ./backend/Dockerfile ./backend
@@ -49,7 +52,7 @@ jobs:
 
         steps:
             - name: Checkout code
-              uses: actions/checkout@v4
+              uses: actions/checkout@v7
 
             - name: Set up frontend workflow environment
               uses: ./.github/actions/setup-frontend-workflow-environment
@@ -67,7 +70,7 @@ jobs:
 
         steps:
             - name: Checkout code
-              uses: actions/checkout@v4
+              uses: actions/checkout@v7
 
             - name: Build frontend image
               run: docker build --build-arg VITE_SERVER_URL=http://localhost:8080 -t sanaboksi-frontend -f ./frontend/Dockerfile ./frontend

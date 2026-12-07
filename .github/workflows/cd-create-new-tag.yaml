@@ -10,6 +10,8 @@ jobs:
   get-latest-tag:
     name: Get latest tag
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     # Runs only if PR was merged to main
     if: ${{ github.event.pull_request.merged == true }}
     outputs:
@@ -70,6 +72,8 @@ jobs:
   create-and-push-new-tag:
     name: Create and push a new tag
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     needs: [get-latest-tag, get-pr-update-label]
     env:
       LATEST_TAG: ${{ needs.get-latest-tag.outputs.latest_tag }}
@@ -130,6 +134,9 @@ jobs:
   trigger-deployment-workflow:
     name: Trigger deployment workflow
     runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: read
     needs: create-and-push-new-tag
     env:
       NEW_TAG: ${{ needs.create-and-push-new-tag.outputs.new_tag }}
