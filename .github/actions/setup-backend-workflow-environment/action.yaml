@@ -1,5 +1,11 @@
 name: Set up backend workflow environment
-description: Sets up Java version 25 and grants Gradle execute permissions for the workflow
+description: Sets up Java version 25 and grants Gradle execute permissions for the workflow. Conditionally installs SQLite3
+
+inputs:
+  install-sqlite3:
+    description: Input to install SQLite3 onto the runner
+    required: false
+    default: "false"
 
 runs:
   using: "composite"
@@ -14,3 +20,11 @@ runs:
       shell: bash
       working-directory: backend
       run: chmod +x ./gradlew
+
+    - name: Install SQLite3
+      if: ${{ inputs.install-sqlite3 == 'true' }}
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y sqlite3
+        sqlite3 --version
