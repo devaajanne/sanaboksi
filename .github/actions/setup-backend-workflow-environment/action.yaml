@@ -1,5 +1,5 @@
 name: Set up backend workflow environment
-description: Sets up Java version 25 and grants Gradle execute permissions for the workflow. Conditionally installs SQLite3
+description: Sets up Java version 25, grants Gradle execute permissions for the workflow, and conditionally installs SQLite3
 
 inputs:
   install-sqlite3:
