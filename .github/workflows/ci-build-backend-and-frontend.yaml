@@ -1,0 +1,83 @@
+name: CI / Build backend and frontend
+description: Builds backend and frontend, builds container images and uploads them as workflow artifacts
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+jobs:
+    build-backend:
+        name: Build backend
+        runs-on: ubuntu-latest
+
+        steps:
+            - name: Checkout code
+              uses: actions/checkout@v4
+
+            - name: Set up backend workflow environment
+              uses: ./.github/actions/setup-backend-workflow-environment
+
+            - name: Build backend
+              working-directory: backend
+              run: ./gradlew build -x test
+
+    build-and-upload-backend-container-image:
+        name: Build and upload backend container image
+        runs-on: ubuntu-latest
+        needs: build-backend
+
+        steps:
+            - name: Checkout code
+              uses: actions/checkout@v4
+
+            - name: Build backend image
+              run: docker build --progress=plain -t sanaboksi-backend -f ./backend/Dockerfile ./backend
+
+            - name: Export backend image
+              run: docker save sanaboksi-backend -o sanaboksi-backend.tar
+
+            - name: Upload backend image
+              uses: actions/upload-artifact@v7
+              with:
+                name: sanaboksi-backend.image
+                path: sanaboksi-backend.tar
+                retention-days: 1
+
+    build-frontend:
+        name: Build frontend
+        runs-on: ubuntu-latest
+
+        steps:
+            - name: Checkout code
+              uses: actions/checkout@v4
+
+            - name: Set up frontend workflow environment
+              uses: ./.github/actions/setup-frontend-workflow-environment
+
+            - name: Build frontend
+              working-directory: frontend
+              run: |
+                npm ci
+                npm run build
+
+    build-and-upload-frontend-container-image:
+        name: Build and upload frontend container image
+        runs-on: ubuntu-latest
+        needs: build-frontend
+
+        steps:
+            - name: Checkout code
+              uses: actions/checkout@v4
+
+            - name: Build frontend image
+              run: docker build --build-arg VITE_SERVER_URL=http://localhost:8080 -t sanaboksi-frontend -f ./frontend/Dockerfile ./frontend
+
+            - name: Export frontend image
+              run: docker save sanaboksi-frontend -o sanaboksi-frontend.tar
+
+            - name: Upload frontend image
+              uses: actions/upload-artifact@v7
+              with:
+                name: sanaboksi-frontend.image
+                path: sanaboksi-frontend.tar
+                retention-days: 1
