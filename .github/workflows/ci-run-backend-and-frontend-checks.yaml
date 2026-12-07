@@ -150,7 +150,7 @@ jobs:
       - name: Load and start Docker backend container
         run: |
           docker load -i sanaboksi-backend.tar
-          docker run -d --name sanaboksi_backend -p 8080:8080 sanaboksi-backend
+          docker run -d --name sanaboksi_backend -e SPRING_PROFILES_ACTIVE=local-prod -e SQLITE_DB_PATH=/workdir/database/database.db -p 8080:8080 sanaboksi-backend
 
       - name: Load and start Docker frontend container
         run: |
