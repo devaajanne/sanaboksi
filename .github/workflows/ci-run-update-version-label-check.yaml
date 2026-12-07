@@ -2,8 +2,15 @@ name: CI / Run update version label check
 description: Checks that PRs have an update version label
 
 on:
+  workflow_run:
+    workflows: ["CI / Build backend and frontend"]
+    types: [completed]
   pull_request:
-    types: [synchronize, reopened, labeled, unlabeled]
+    types: [labeled, unlabeled]
+
+permissions:
+  contents: read
+
 # Concurrency ensures workflow runs only once, even if a PR with two labels would trigger the workflow twice
 concurrency:
   group: version-label-check-${{ github.event.pull_request.number }}-${{ github.event.action }}

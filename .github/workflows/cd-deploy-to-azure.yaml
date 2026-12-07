@@ -8,6 +8,9 @@ on:
   # - manually from an existing tag
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   get-version-number-from-ref:
     name: Get version number from ref

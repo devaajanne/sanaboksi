@@ -3,23 +3,23 @@ set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-# Set correct database directory
-if [ -f "/.dockerenv" ]; then
-    # Running in container
-    DATABASE_DIRECTORY="$(dirname "${SQLITE_DB_PATH:-/workdir/database/database.db}")"
+# Set correct database file location
+if [ -n "${SQLITE_DB_PATH:-}" ]; then
+    DATABASE_FILE="$SQLITE_DB_PATH"
+elif [ -f "/.dockerenv" ]; then
+    DATABASE_FILE="/workdir/database/database.db"
 else
-    # Running locally
-    DATABASE_DIRECTORY="$SCRIPT_DIR/../database"
+    DATABASE_FILE="$SCRIPT_DIR/../database/database.db"
 fi
 
 # Ensure the database directory exists before creating the database file
+DATABASE_DIRECTORY="$(dirname "$DATABASE_FILE")"
 if [ ! -d "$DATABASE_DIRECTORY" ]; then
-     mkdir -p "$DATABASE_DIRECTORY"
+    mkdir -p "$DATABASE_DIRECTORY"
 fi
 
 SCHEMA_FILE="$SCRIPT_DIR/schema.sql"
 SEED_DIR="$SCRIPT_DIR/finnishWords"
-DATABASE_FILE="$DATABASE_DIRECTORY/database.db"
 
 # Check that schema file exists
 if [ ! -f "$SCHEMA_FILE" ]; then
