@@ -3,7 +3,7 @@ description: Checks that PRs have an update version label
 
 on:
   pull_request:
-    types: [labeled, unlabeled]
+    types: [opened, reopened, labeled, unlabeled]
 
 permissions:
   contents: read

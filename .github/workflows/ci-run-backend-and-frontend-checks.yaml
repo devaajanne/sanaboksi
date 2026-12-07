@@ -131,7 +131,7 @@ jobs:
         working-directory: frontend
         run: npx playwright install --with-deps
 
-      - name: Download built Docker image artifacts
+      - name: Download backend Docker image artifact
         uses: actions/download-artifact@v8
         with:
           name: sanaboksi-backend.image
