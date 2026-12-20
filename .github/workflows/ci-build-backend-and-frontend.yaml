@@ -1,5 +1,5 @@
 name: CI / Build backend and frontend
-description: Builds backend and frontend, builds container images and uploads them as workflow artifacts
+description: Builds backend and frontend, builds container images, and uploads them as workflow artifacts
 
 on:
   pull_request:
@@ -84,3 +84,8 @@ jobs:
                 name: sanaboksi-frontend.image
                 path: sanaboksi-frontend.tar
                 retention-days: 1
+
+    run-backend-and-frontend-checks:
+        name: Run backend and frontend checks
+        needs: [build-and-upload-backend-container-image, build-and-upload-frontend-container-image]
+        uses: ./.github/workflows/ci-run-backend-and-frontend-checks.yaml

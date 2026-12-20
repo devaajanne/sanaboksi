@@ -2,9 +2,7 @@ name: CI / Run backend and frontend checks
 description: Runs formatting and linting checks as well as unit, integration, and end-to-end tests on PRs
 
 on:
-  workflow_run:
-    workflows: ["CI / Build backend and frontend"]
-    types: [completed]
+  workflow_call:
 
 permissions:
   contents: read
@@ -135,17 +133,11 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: sanaboksi-backend.image
-          github-token: ${{ github.token }}
-          repository: ${{ github.repository }}
-          run-id: ${{ github.event.workflow_run.id }}
 
       - name: Download frontend Docker image artifact
         uses: actions/download-artifact@v8
         with:
           name: sanaboksi-frontend.image
-          github-token: ${{ github.token }}
-          repository: ${{ github.repository }}
-          run-id: ${{ github.event.workflow_run.id }}
 
       - name: Load and start Docker backend container
         run: |
