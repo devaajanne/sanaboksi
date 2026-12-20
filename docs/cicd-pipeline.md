@@ -20,16 +20,8 @@
 ## Overview
 This documentation describes the CI/CD pipeline for the **Sanaboksi** project with Java backend and TypeScript/React frontend. The pipeline consists of three components:
 1. **Pre-commit** hook that automatically formats and lints code locally before commits
-2. **CI workflow** that runs on pull requests to
-- run formatting checks (Spotless for backend and Prettier for frontend)
-- run linting (ESLint)
-- run backend unit and integration tests (JUnit)
-- run end-to-end tests (Playwright)
-- check that a needed version update label is present
-3. **CD workflow** that runs after a pull request is merged to `main` to
-- create and push a new version tag according to the version update label in the PR
-- check if the tagged image exists in Azure Container Registry (ACR)
-- deploy a container from either a tagged image from ACR or a newly created image with updated tag
+2. **Continuous Integration (CI)** workflow that validates pull requests with formatting, lint, build, unit, integration, end-to-end, and version-label checks
+3. **Continuous Deployment (CD)** workflow that creates a version tag after a PR is merged to `main` and deploys that version to Azure, or deploys a selected tag manually
 
 <p align="right">(<a href="#top">back to top</a>)</p>
 
@@ -62,166 +54,57 @@ git config core.hooksPath .githooks
 <p align="right">(<a href="#top">back to top</a>)</p>
 
 ## Continuous Integration (CI)
-Project's Continuous Integration (CI) pipeline consists of two GitHub Actions workflows. These workflows are run in parallel.
+The [Continuous Integration workflow](../.github/workflows/continuous-integration.yaml) is the build-and-check entrypoint. It runs on `opened`, `reopened`, and `synchronize` pull request events. A new run for a PR cancels any in-progress CI run for that PR, so the latest commit is checked.
 
-### Backend And Frontend Checks Workflow
-Automatically runs formatting and linting checks, backend unit and integration tests and end-to-end tests. These ensure that the code is of high quality and in a deployable state.
+It calls the build and checks reusable workflows in the same run:
 
-#### Location: [`.github/workflows/ci-run-backend-and-frontend-checks.yaml`](../.github/workflows/ci-run-backend-and-frontend-checks.yaml)
+- The build runs on each listed PR event.
+- The checks start after the build succeeds. The E2E job can download the image artifacts produced by the build in that same run.
 
-#### Triggers
-Runs automatically on pull requests when
-- PR is opened (`opened`)
-- new commits are pushed to the PR (`synchronize`)
-- PR is reopened (`reopened`)
+#### Build workflow
+Location: [`.github/workflows/ci-build-backend-and-frontend.yaml`](../.github/workflows/ci-build-backend-and-frontend.yaml)
 
-#### 1. Backend Formatting Check Job (`run-backend-formatting-check`)
-- **Purpose**: Ensures backend code follows formatting standards
-- **Steps**:
-  1. Sets up backend workflow environment using composite action [`.github/actions/setup-backend-workflow-environment/action.yaml`](../.github/actions/setup-backend-workflow-environment/action.yaml)
-  2. Runs Spotless formatting check with `./gradlew spotlessCheck`
+The build workflow:
 
-#### 2. Frontend Formatting Check Job (`run-frontend-formatting-check`)
-- **Purpose**: Validates frontend code formatting
-- **Steps**:
-  1. Sets up frontend workflow environment using composite action [`.github/actions/setup-frontend-workflow-environment/action.yaml`](../.github/actions/setup-frontend-workflow-environment/action.yaml)
-  2. Runs Prettier formatting check with `npx prettier . --check`
+1. Builds the backend with `./gradlew build -x test` and the frontend with `npm ci` and `npm run build`.
+2. Builds Docker images for the backend and frontend.
+3. Uploads `sanaboksi-backend.image` and `sanaboksi-frontend.image` artifacts with a one-day retention period.
 
-#### 3. Frontend Linting Check Job (`run-frontend-linting-check`)
-- **Purpose**: Validates frontend code quality and standards
-- **Steps**:
-  1. Sets up frontend workflow environment using composite action [`.github/actions/setup-frontend-workflow-environment/action.yaml`](../.github/actions/setup-frontend-workflow-environment/action.yaml)
-  2. Runs ESLint linting check with `npx eslint .`
+#### Checks workflow
+Location: [`.github/workflows/ci-run-backend-and-frontend-checks.yaml`](../.github/workflows/ci-run-backend-and-frontend-checks.yaml)
 
-#### 4. Backend Unit Tests Job (`run-backend-unit-tests`)
-- **Purpose**: Runs backend unit tests in a container
-- **Steps**:
-  1. Builds the backend test image with Docker using [`Dockerfile.dev`](../backend/Dockerfile.dev)
-  2. Runs unit tests from [`backend/src/test/java/backend/unit/`](../backend/src/test/java/backend/unit/) via a custom Gradle task (from [`build.gradle`](../backend/build.gradle)) inside the container with `./gradlew --no-daemon unitTest`
-  3. Exports the test image as `sanaboksi-backend-test.tar`
-  4. Uploads the image as the `sanaboksi-backend-test-image` artifact
-  5. Uploads the unit test report from `backend/build/reports/tests/unitTest/` if the job fails
+The checks workflow runs formatting checks (Spotless and Prettier), frontend linting (ESLint), JUnit backend unit tests, JUnit integration tests, and Playwright end-to-end tests. Integration tests run after unit tests and initialize the SQLite database before running.
 
-#### 5. Backend Integration Tests Job (`run-backend-integration-tests`)
-- **Purpose**: Runs backend integration tests in a container
-- **Dependencies**: Runs after backend unit tests (`needs: run-backend-unit-tests`)
-- **Steps**:
-  1. Downloads the `sanaboksi-backend-test-image` artifact created by `run-backend-unit-tests`
-  2. Loads the backend test image with Docker
-  3. Creates and seeds the database inside the container
-  4. Runs integration tests [`backend/src/test/java/backend/integration/`](../backend/src/test/java/backend/integration/) via a custom Gradle task (from [`build.gradle`](../backend/build.gradle)) inside the container with `./gradlew --no-daemon integrationTest`
-  5. Uploads the integration test report from `backend/build/reports/tests/integrationTest/` if the job fails
+The end-to-end job runs after integration tests. It downloads the two Docker image artifacts from the same CI run, starts the backend and frontend containers, runs `npx playwright test`, and removes the containers afterward. Unit, integration, and end-to-end test reports are uploaded when their respective tests fail.
 
-#### 6. End-to-End Tests Job (`run-end-to-end-tests`)
-- **Purpose**: Runs Playwright end-to-end tests against Dockerized backend and frontend
-- **Dependencies**: Runs after backend integration tests (`needs: run-backend-integration-tests`)
-- **Steps**:
-  1. Sets up frontend workflow environment
-  2. Installs Playwright browsers (`npx playwright install --with-deps`)
-  3. Builds and starts containers with `docker compose -f compose.yaml up --build -d`
-  4. Runs E2E tests from [`frontend/tests`](../frontend/tests/) with `npx playwright test`
-  5. Uploads Playwright report artifact on failure (`frontend/test-results/`)
+#### Version-label check workflow
+Location: [`.github/workflows/ci-run-update-version-label-check.yaml`](../.github/workflows/ci-run-update-version-label-check.yaml)
 
-### Version Update Label Check Workflow
-Automatically checks that PR includes exactly one version update label: `major update`, `minor update` or `patch update`. This label guides how the new tag is created after the PR is merged to `main`. If no version update label is present, the following workflow would fail.
-
-#### Location: [`.github/workflows/ci-run-update-version-label-check.yaml`](../.github/workflows/ci-run-update-version-label-check.yaml)
-
-#### Triggers
-Runs automatically on pull requests when
-- new commits are pushed to the PR (`synchronize`)
-- PR is reopened (`reopened`)
-- a label is added to the PR (`labeled`)
-- a label is removed from the PR (`unlabeled`)
-
-#### Version Update Label Check Job (`run-version-update-labels-check`)
-- **Purpose**: Checks that a correct version update label is present in the PR; needed to create tags in a further workflow
-- **Steps**:
-  1. Gets all labels in the PR
-  2. Counts the number of version update labels (`major update`, `minor update` or `patch update`) in all labels
-  3. Validates that exactly one version update label is set
+This standalone workflow runs on `opened`, `reopened`, `synchronize`, `labeled`, and `unlabeled` pull request events. It checks the pull request's labels and fails unless exactly one supported version-update label is present. A newer label-check run for the same PR cancels an older one; label changes do not rerun or cancel the build-and-check workflow. The label determines how deployment increments the next version tag.
 
 <p align="right">(<a href="#top">back to top</a>)</p>
 
 ## Continuous Deployment (CD)
-Project's Continuous Deployment (CD) pipeline consists of two GitHub Actions workflows. These workflows are run in order: first tag update workflow, then Azure deployment workflow.
+The [Continuous Deployment workflow](../.github/workflows/continuous-deployment.yaml) is the CD entrypoint. It starts when a pull request targeting `main` is closed, and also supports manual dispatch. Tag creation and automatic deployment proceed only when the PR was merged.
 
-### Create And Push New Tag Workflow
-Automatically creates a new tag and pushes it to the repository. The closed PR's version update label decides the tag's new version number.
+#### Create version tag workflow
+Location: [`.github/workflows/cd-create-new-tag.yaml`](../.github/workflows/cd-create-new-tag.yaml)
 
-#### Location: [`.github/workflows/cd-create-new-tag.yaml`](../.github/workflows/cd-create-new-tag.yaml)
+For a merged PR, this reusable workflow reads the latest semantic-version tag and the PR's version-update label, increments the appropriate version component, validates the new tag, and pushes it. The new tag is exposed as a workflow output for the deployment job.
 
-#### Trigger
-Runs automatically when
-- PR targeting `main` is closed (`closed`, `main`) and merged (`if: ${{ github.event.pull_request.merged == true }}`)
+#### Deploy to Azure workflow
+Location: [`.github/workflows/cd-deploy-to-azure.yaml`](../.github/workflows/cd-deploy-to-azure.yaml)
 
-#### 1. Get Latest Tag Job (`get-latest-tag`)
-- **Purpose**: Gets the latest tag pushed to the repository
-- **Steps**:
-  1. Fetches all tags from the repository
-  2. Finds the latest tag matching `v*`
-  3. Validates that the tag follows semantic versioning
-  4. Exposes the latest tag as an output for later jobs
+After tag creation, the entrypoint workflow passes the new tag to the deployment workflow as `version_tag`. For a manual run, it passes the selected Git ref name, which must be an existing tag in the expected `vX.Y.Z` format.
 
-#### 2. Get PR Update Label Job (`get-pr-update-label`)
-- **Purpose**: Gets the merged PR's version update label
-- **Steps**:
-  1. Reads PR labels from the GitHub event payload
-  2. Determines which version update label is present
-  3. Exposes the label as an output for later jobs
+The deployment workflow:
 
-#### 3. Create And Push A New Tag Job (`create-and-push-new-tag`)
-- **Purpose**: Creates and pushes a new tag to the repository
-- **Dependencies**: Runs after getting the latest tag and PR update label (`needs: [get-latest-tag, get-pr-update-label]`)
-- **Steps**:
-  1. Reads the latest tag and PR update label
-  2. Increments the version according to the label
-  3. Validates the new tag format
-  4. Pushes the new tag to the repository
+1. Validates the tag and extracts its version number.
+2. Checks whether matching backend and frontend images exist in Azure Container Registry (ACR).
+3. Deploys the backend container app, reusing its tagged image when available or building a new image from [`backend/Dockerfile`](../backend/Dockerfile).
+4. Deploys the frontend container app after the backend, reusing its tagged image when available or building a new image from [`frontend/Dockerfile`](../frontend/Dockerfile).
 
-#### 4. Trigger Deployment Workflow Job (`trigger-deployment-workflow`)
-- **Purpose**: Triggers Azure deployment workflow
-- **Dependencies**: Runs after a new tag is created and pushed (`needs: create-and-push-new-tag`)
-- **Steps**:
-  1. Triggers `cd-deploy-to-azure.yaml` with the newly created tag as the Git `ref` for deployment
-
-### Azure Deployment Workflow
-Gets the newest tag in the repository. If an image matching the tag is found in Azure Container Registry (ACR), workflow deploys a container to Azure Container Apps from that image. If not, workflow creates and tags a new image and deploys a container from the new image.
-
-#### Location: [`.github/workflows/cd-deploy-to-azure.yaml`](../.github/workflows/cd-deploy-to-azure.yaml)
-
-#### Trigger
-Triggered by the `cd-create-new-tag.yaml` workflow or manually via GitHub. Tag pushes from GitHub Actions workflows do not trigger other workflows, even when configured to trigger on tag push events.
-
-#### 1. Get Version Number From Ref Job (`get-version-number-from-ref`)
-- **Purpose**: Gets the correct version number from used ref: either automatically passed by the `trigger-deployment-workflow` job or set in GitHub if deploying manually
-- **Steps**:
-  1. Reads the tag name from the Git `ref`
-  2. Validates that the ref follows semantic versioning with a leading `v`
-  3. Extracts the version number without the `v` prefix
-  4. Exposes the version number as an output for later jobs
-
-#### 2. Check ACR Images Job (`check-acr-images`)
-- **Purpose**: Checks whether an image with the used version is already pushed to ACR
-- **Dependencies**: Runs after getting the version number from ref (`needs: get-version-number-from-ref`)
-- **Steps**:
-  1. Logs in to Azure
-  2. Checks whether matching backend and frontend images already exist in Azure Container Registry
-  3. Exposes two outputs: whether the backend image exists in ACR and whether the frontend image exists in ACR
-
-#### 3. Deploy Backend Container To Azure Job (`deploy-backend-container-to-azure`)
-- **Purpose**: Deploys the backend container app
-- **Dependencies**: Runs after getting the version number from ref and checking ACR images (`needs: [get-version-number-from-ref, check-acr-images]`)
-- **Steps**:
-  1. Deploys container from an existing backend image from ACR if available
-  2. Otherwise builds a new backend image from [`Dockerfile`](../backend/Dockerfile) and deploys a new container from it
-
-#### 4. Deploy Frontend Container To Azure Job (`deploy-frontend-container-to-azure`)
-- **Purpose**: Deploys the frontend container app
-- **Dependencies**: Runs after getting the version number from ref, checking ACR images and deploying backend (`needs: [get-version-number-from-ref, check-acr-images, deploy-backend-container-to-azure]`)
-- **Steps**:
-  1. Deploys container from an existing frontend image from ACR if available
-  2. Otherwise builds a new frontend image from [`Dockerfile`](../frontend/Dockerfile) and deploys a new container from it
+The entrypoint workflow passes the available repository secrets to the reusable deployment workflow. The deployment workflow requires the configured Azure credentials, registry credentials, resource group, and Container Apps environment.
 
 <p align="right">(<a href="#top">back to top</a>)</p>
 
