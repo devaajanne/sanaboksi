@@ -8,7 +8,7 @@ on:
 permissions:
   contents: read
 
-# Concurrency ensures workflow runs only once, even if a PR with new commits would trigger the workflow twice
+# Cancel an in-progress CI run for this PR when a newer commit triggers another run.
 concurrency:
   group: continuous-integration-${{ github.event.pull_request.number }}
   cancel-in-progress: true

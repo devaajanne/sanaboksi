@@ -54,12 +54,12 @@ git config core.hooksPath .githooks
 <p align="right">(<a href="#top">back to top</a>)</p>
 
 ## Continuous Integration (CI)
-The [Continuous Integration workflow](../.github/workflows/continuous-integration.yaml) is the PR entrypoint. It runs on `opened`, `reopened`, `synchronize`, `labeled`, and `unlabeled` pull request events.
+The [Continuous Integration workflow](../.github/workflows/continuous-integration.yaml) is the build-and-check entrypoint. It runs on `opened`, `reopened`, and `synchronize` pull request events. A new run for a PR cancels any in-progress CI run for that PR, so the latest commit is checked.
 
-The workflow calls reusable workflows in the same run:
+It calls the build and checks reusable workflows in the same run:
 
-- The version-label check runs on every listed PR event and requires exactly one of `major update`, `minor update`, or `patch update`.
-- The build and checks run on `opened`, `reopened`, and `synchronize`. The checks job starts after the build job succeeds.
+- The build runs on each listed PR event.
+- The checks start after the build succeeds. The E2E job can download the image artifacts produced by the build in that same run.
 
 #### Build workflow
 Location: [`.github/workflows/ci-build-backend-and-frontend.yaml`](../.github/workflows/ci-build-backend-and-frontend.yaml)
@@ -80,7 +80,7 @@ The end-to-end job runs after integration tests. It downloads the two Docker ima
 #### Version-label check workflow
 Location: [`.github/workflows/ci-run-update-version-label-check.yaml`](../.github/workflows/ci-run-update-version-label-check.yaml)
 
-The reusable workflow checks the pull request's labels and fails unless exactly one supported version-update label is present. The label determines how the deployment workflow increments the next version tag.
+This standalone workflow runs on `opened`, `reopened`, `synchronize`, `labeled`, and `unlabeled` pull request events. It checks the pull request's labels and fails unless exactly one supported version-update label is present. A newer label-check run for the same PR cancels an older one; label changes do not rerun or cancel the build-and-check workflow. The label determines how deployment increments the next version tag.
 
 <p align="right">(<a href="#top">back to top</a>)</p>
 
