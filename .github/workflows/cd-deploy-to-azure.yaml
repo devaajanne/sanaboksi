@@ -1,12 +1,13 @@
-name: CD / Deploy to Azure
+name: Deploy to Azure
 description: Runs automatic or manual Azure deployments from selected tag
 
 on:
-  # Only workflow_dispatch trigger because cd-update-version.yaml creates a workflow_dispatch event for this workflow
-  # Deployment workflow should only be run
-  # - automatically after successful tag creation
-  # - manually from an existing tag
-  workflow_dispatch:
+  workflow_call:
+    inputs:
+      version_tag:
+        description: Version tag to deploy
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -24,10 +25,10 @@ jobs:
 
       - name: Get version number from ref
         id: get-version-number-from-ref
+        env:
+          VERSION_TAG: ${{ inputs.version_tag }}
         run: |
-          # Ref automatically set when triggered by workflow
-          # Must be manually selected in GitHub when triggered manually
-          TAG=${{ github.ref_name }}
+          TAG="${VERSION_TAG}"
 
           # Original semver regular expression from https://semver.org/ - modified expression here
           SEMVER_REGEX="^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$"

@@ -1,9 +1,8 @@
-name: CI / Build backend and frontend
+name: Build
 description: Builds backend and frontend, builds container images, and uploads them as workflow artifacts
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened]
+  workflow_call:
 
 permissions:
   contents: read
@@ -40,7 +39,7 @@ jobs:
               run: docker save sanaboksi-backend -o sanaboksi-backend.tar
 
             - name: Upload backend image
-              uses: actions/upload-artifact@v7
+              uses: actions/upload-artifact@v4
               with:
                 name: sanaboksi-backend.image
                 path: sanaboksi-backend.tar
@@ -79,16 +78,8 @@ jobs:
               run: docker save sanaboksi-frontend -o sanaboksi-frontend.tar
 
             - name: Upload frontend image
-              uses: actions/upload-artifact@v7
+              uses: actions/upload-artifact@v4
               with:
                 name: sanaboksi-frontend.image
                 path: sanaboksi-frontend.tar
                 retention-days: 1
-
-    run-backend-and-frontend-checks:
-        name: Run backend and frontend checks
-        needs: [build-and-upload-backend-container-image, build-and-upload-frontend-container-image]
-        permissions:
-            actions: read
-            contents: read
-        uses: ./.github/workflows/ci-run-backend-and-frontend-checks.yaml

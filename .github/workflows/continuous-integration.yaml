@@ -1,0 +1,32 @@
+name: Continuous Integration
+description: Builds the app and runs pull request checks
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+jobs:
+  build-backend-and-frontend:
+    name: Build backend and frontend
+    if: ${{ github.event.action == 'opened' || github.event.action == 'reopened' || github.event.action == 'synchronize' }}
+    uses: ./.github/workflows/ci-build-backend-and-frontend.yaml
+    permissions:
+      contents: read
+
+  run-backend-and-frontend-checks:
+    name: Run backend and frontend checks
+    needs: build-backend-and-frontend
+    if: ${{ github.event.action == 'opened' || github.event.action == 'reopened' || github.event.action == 'synchronize' }}
+    uses: ./.github/workflows/ci-run-backend-and-frontend-checks.yaml
+    permissions:
+      actions: read
+      contents: read
+
+  run-version-label-check:
+    name: Run version label check
+    uses: ./.github/workflows/ci-run-update-version-label-check.yaml
+    permissions:
+      contents: read

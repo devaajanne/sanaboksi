@@ -1,10 +1,12 @@
-name: CD / Create new version tag
+name: Create new version tag
 description: Creates a new version tag based on merged PR update label and latest tag
 
 on:
-  pull_request:
-    types: [closed]
-    branches: [main]
+  workflow_call:
+    outputs:
+      new_tag:
+        description: The newly created version tag
+        value: ${{ jobs.create-and-push-new-tag.outputs.new_tag }}
 
 permissions: {}
 
@@ -134,20 +136,3 @@ jobs:
           git tag ${NEW_TAG}
           git push origin ${NEW_TAG}
 
-  trigger-deployment-workflow:
-    name: Trigger deployment workflow
-    runs-on: ubuntu-latest
-    permissions:
-      actions: write
-      contents: read
-    needs: create-and-push-new-tag
-    env:
-      NEW_TAG: ${{ needs.create-and-push-new-tag.outputs.new_tag }}
-      GH_TOKEN: ${{ github.token }}
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      - name: Trigger deployment workflow
-        run: gh workflow run cd-deploy-to-azure.yaml --ref ${NEW_TAG}

@@ -1,4 +1,4 @@
-name: CI / Run backend and frontend checks
+name: Run checks
 description: Runs formatting and linting checks as well as unit, integration, and end-to-end tests on PRs
 
 on:
@@ -70,7 +70,7 @@ jobs:
 
       - name: Upload unit test report on test failure
         if: ${{ failure() }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v4
         with:
           name: unit-test-report
           path: backend/build/reports/tests/unitTest/
@@ -105,7 +105,7 @@ jobs:
 
       - name: Upload integration test report on test failure
         if: ${{ failure() }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v4
         with:
           name: integration-test-report
           path: backend/build/reports/tests/integrationTest/
@@ -175,7 +175,7 @@ jobs:
 
       - name: Upload Playwright report on test failure
         if: ${{ failure() }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v4
         with:
           name: playwright-report
           path: frontend/test-results/

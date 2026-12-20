@@ -1,0 +1,40 @@
+name: Continuous Deployment
+description: Creates release tags and deploys tagged versions to Azure
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  create-version-tag:
+    name: Create version tag
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.merged == true }}
+    uses: ./.github/workflows/cd-create-new-tag.yaml
+    permissions:
+      contents: write
+
+  deploy-after-tag:
+    name: Deploy newly tagged version
+    needs: create-version-tag
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.merged == true }}
+    uses: ./.github/workflows/cd-deploy-to-azure.yaml
+    with:
+      version_tag: ${{ needs.create-version-tag.outputs.new_tag }}
+    secrets: inherit
+    permissions:
+      contents: read
+
+  deploy-manually:
+    name: Deploy selected tag
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    uses: ./.github/workflows/cd-deploy-to-azure.yaml
+    with:
+      version_tag: ${{ github.ref_name }}
+    secrets: inherit
+    permissions:
+      contents: read
