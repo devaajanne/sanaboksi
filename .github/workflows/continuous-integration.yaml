@@ -10,14 +10,14 @@ permissions:
 
 jobs:
   build-backend-and-frontend:
-    name: Build backend and frontend
+    name: Build
     if: ${{ github.event.action == 'opened' || github.event.action == 'reopened' || github.event.action == 'synchronize' }}
     uses: ./.github/workflows/ci-build-backend-and-frontend.yaml
     permissions:
       contents: read
 
   run-backend-and-frontend-checks:
-    name: Run backend and frontend checks
+    name: Run code checks
     needs: build-backend-and-frontend
     if: ${{ github.event.action == 'opened' || github.event.action == 'reopened' || github.event.action == 'synchronize' }}
     uses: ./.github/workflows/ci-run-backend-and-frontend-checks.yaml

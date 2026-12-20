@@ -135,11 +135,7 @@ jobs:
     runs-on: ubuntu-latest
     # Needs jobs to make sure the correct tag is used for images and that backend is deployed
     needs:
-      [
-        get-version-number-from-ref,
-        check-acr-images,
-        deploy-backend-container-to-azure,
-      ]
+      [get-version-number-from-ref, check-acr-images, deploy-backend-container-to-azure]
     env:
       VERSION_NUMBER: ${{ needs.get-version-number-from-ref.outputs.version_number }}
 
