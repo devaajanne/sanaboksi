@@ -7,10 +7,10 @@ on:
 permissions:
   contents: read
 
-# Concurrency ensures workflow runs only once, even if a PR with two labels would trigger the workflow twice
+# Keep one run active and at most one pending for each PR and event action, without canceling the active run.
 concurrency:
   group: version-label-check-${{ github.event.pull_request.number }}-${{ github.event.action }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   run-version-update-labels-check:
