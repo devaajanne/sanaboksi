@@ -2,15 +2,16 @@ name: Check version label
 description: Checks that PRs have an update version label
 
 on:
-  workflow_call:
+  pull_request:
+    types: [opened, reopened, synchronize, labeled, unlabeled]
 
 permissions:
   contents: read
 
-# Keep one run active and at most one pending for each PR and event action, without canceling the active run.
+# Concurrency ensures workflow runs only once, even if a PR with two labels would trigger the workflow twice
 concurrency:
-  group: version-label-check-${{ github.event.pull_request.number }}-${{ github.event.action }}
-  cancel-in-progress: false
+  group: version-label-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 jobs:
   run-version-update-labels-check:

@@ -3,10 +3,15 @@ description: Builds the app and runs pull request checks
 
 on:
   pull_request:
-    types: [opened, reopened, synchronize, labeled, unlabeled]
+    types: [opened, reopened, synchronize]
 
 permissions:
   contents: read
+
+# Concurrency ensures workflow runs only once, even if a PR with new commits would trigger the workflow twice
+concurrency:
+  group: continuous-integration-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 jobs:
   build-backend-and-frontend:
@@ -23,10 +28,4 @@ jobs:
     uses: ./.github/workflows/ci-run-backend-and-frontend-checks.yaml
     permissions:
       actions: read
-      contents: read
-
-  run-version-label-check:
-    name: Run version label check
-    uses: ./.github/workflows/ci-run-update-version-label-check.yaml
-    permissions:
       contents: read
