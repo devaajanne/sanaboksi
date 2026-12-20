@@ -88,4 +88,7 @@ jobs:
     run-backend-and-frontend-checks:
         name: Run backend and frontend checks
         needs: [build-and-upload-backend-container-image, build-and-upload-frontend-container-image]
+        permissions:
+            actions: read
+            contents: read
         uses: ./.github/workflows/ci-run-backend-and-frontend-checks.yaml
