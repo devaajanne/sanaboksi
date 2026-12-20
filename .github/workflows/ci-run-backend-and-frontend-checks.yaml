@@ -1,10 +1,8 @@
-name: CI / Run backend and frontend checks
-description: Runs formatting and linting checks as well as unit, integration and end-to-end tests on PRs
+name: Run checks
+description: Runs formatting and linting checks as well as unit, integration, and end-to-end tests on PRs
 
 on:
-  workflow_run:
-    workflows: ["CI / Build backend and frontend"]
-    types: [completed]
+  workflow_call:
 
 permissions:
   contents: read
@@ -72,7 +70,7 @@ jobs:
 
       - name: Upload unit test report on test failure
         if: ${{ failure() }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v4
         with:
           name: unit-test-report
           path: backend/build/reports/tests/unitTest/
@@ -107,7 +105,7 @@ jobs:
 
       - name: Upload integration test report on test failure
         if: ${{ failure() }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v4
         with:
           name: integration-test-report
           path: backend/build/reports/tests/integrationTest/
@@ -135,17 +133,11 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: sanaboksi-backend.image
-          github-token: ${{ github.token }}
-          repository: ${{ github.repository }}
-          run-id: ${{ github.event.workflow_run.id }}
 
       - name: Download frontend Docker image artifact
         uses: actions/download-artifact@v8
         with:
           name: sanaboksi-frontend.image
-          github-token: ${{ github.token }}
-          repository: ${{ github.repository }}
-          run-id: ${{ github.event.workflow_run.id }}
 
       - name: Load and start Docker backend container
         run: |
@@ -183,7 +175,7 @@ jobs:
 
       - name: Upload Playwright report on test failure
         if: ${{ failure() }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v4
         with:
           name: playwright-report
           path: frontend/test-results/
